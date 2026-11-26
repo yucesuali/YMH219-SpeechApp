@@ -16,7 +16,10 @@ public partial class MainForm : Form
 
     private readonly TextFileService _fileService = new();
     private readonly TextToSpeechService _tts;
+    private readonly MicrophoneChecker _microphoneChecker = new();
+    private readonly SpeechRecognitionService _stt;
     private VoiceCatalog? _catalog;
+    private int _recognizedCount;
 
     public MainForm()
     {
@@ -35,6 +38,23 @@ public partial class MainForm : Form
         rtbTts.TextChanged += (_, _) => UpdateTtsUi();
         cmbVoice.SelectedIndexChanged += (_, _) => UpdateTtsUi();
         trackRate.ValueChanged += (_, _) => UpdateRateLabel();
+
+        _stt = new SpeechRecognitionService(_microphoneChecker);
+        _stt.StateChanged += (_, _) => UpdateSttUi();
+        _stt.PhraseRecognized += (_, line) => AppendTranscript(line);
+        _stt.AudioLevelChanged += (_, level) => levelMeter.Level = level;
+        _stt.SignalProblem += (_, message) => ShowSttInfo("Uyarı: " + message, AppTheme.StateWaiting);
+        _stt.ErrorOccurred += (_, ex) =>
+        {
+            UpdateMicrophoneLabel();
+            ShowError(ex);
+        };
+
+        btnListen.Click += BtnListen_Click;
+        btnStopListen.Click += (_, _) => _stt.Stop();
+        btnClearStt.Click += BtnClearStt_Click;
+        btnSaveStt.Click += (_, _) => SaveText(rtbStt.Text, "taninan-metin.txt");
+        rtbStt.TextChanged += (_, _) => UpdateSttUi();
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -54,6 +74,12 @@ public partial class MainForm : Form
         rtbTts.Text = SampleText;
         UpdateRateLabel();
         UpdateTtsUi();
+
+        lblRecognizer.Text = _stt.RecognizerDescription;
+        lblRecognizer.ForeColor = _stt.Recognizer == null ? AppTheme.StateListening : AppTheme.Text;
+        UpdateMicrophoneLabel();
+        ShowSttInfo("Dinlemeyi başlatıp İngilizce (en-US) konuşun; tanınan cümleler saatiyle eklenir.", AppTheme.TextMuted);
+        UpdateSttUi();
     }
 
     // ---------------- Text-to-Speech ----------------
@@ -187,6 +213,110 @@ public partial class MainForm : Form
         lblTtsInfo.Text = string.Join("   ·   ", parts);
     }
 
+    // ---------------- Speech-to-Text ----------------
+
+    private async void BtnListen_Click(object? sender, EventArgs e)
+    {
+        try
+        {
+            ShowSttInfo("Mikrofon ve tanıyıcı hazırlanıyor…", AppTheme.TextMuted);
+            await _stt.StartAsync();
+            ShowSttInfo("Konuşabilirsiniz. Her cümleden sonra kısa bir ara verin.", AppTheme.TextMuted);
+        }
+        catch (SpeechAppException ex)
+        {
+            ShowSttInfo(ex.Title, AppTheme.StateListening);
+            ShowError(ex);
+        }
+        finally
+        {
+            UpdateMicrophoneLabel();
+        }
+    }
+
+    private void BtnClearStt_Click(object? sender, EventArgs e)
+    {
+        rtbStt.Clear();
+        _recognizedCount = 0;
+        ShowSttInfo("Metin alanı temizlendi.", AppTheme.TextMuted);
+    }
+
+    // Tanınan cümle "[saat] metin" biçiminde alanın sonuna eklenir
+    private void AppendTranscript(TranscriptLine line)
+    {
+        if (rtbStt.TextLength > 0 && !rtbStt.Text.EndsWith('\n'))
+            rtbStt.AppendText("\n");
+
+        rtbStt.SelectionStart = rtbStt.TextLength;
+        rtbStt.SelectionLength = 0;
+        rtbStt.SelectionColor = AppTheme.TextMuted;
+        rtbStt.AppendText($"[{line.Time:HH:mm:ss}] ");
+        rtbStt.SelectionColor = AppTheme.Text;
+        rtbStt.AppendText(line.Text + "\n");
+        rtbStt.ScrollToCaret();
+
+        _recognizedCount++;
+        ShowSttInfo($"{_recognizedCount} cümle tanındı · son güven: %{line.Confidence * 100:0}", AppTheme.TextMuted);
+    }
+
+    // Mikrofon aygıtı ve Windows izinleri salt okunur olarak kontrol edilir
+    private void UpdateMicrophoneLabel()
+    {
+        MicrophoneStatus status;
+        try
+        {
+            status = _microphoneChecker.Check();
+        }
+        catch (Exception)
+        {
+            lblMic.Text = "Durum okunamadı";
+            lblMic.ForeColor = AppTheme.StateWaiting;
+            return;
+        }
+
+        (lblMic.Text, lblMic.ForeColor) = status switch
+        {
+            MicrophoneStatus.Available => ("Mikrofon hazır, izin açık", AppTheme.StateSpeaking),
+            MicrophoneStatus.NoDevice => ("Mikrofon bulunamadı", AppTheme.StateListening),
+            _ => ("Mikrofon izni kapalı", AppTheme.StateListening)
+        };
+    }
+
+    private void ShowSttInfo(string text, Color color)
+    {
+        lblSttInfo.Text = text;
+        lblSttInfo.ForeColor = color;
+    }
+
+    // Dinleme durumuna göre rozet, çerçeve ve butonlar güncellenir
+    private void UpdateSttUi()
+    {
+        SttState state = _stt.State;
+        switch (state)
+        {
+            case SttState.Starting:
+                badgeStt.SetStatus("Başlatılıyor…", AppTheme.StateWaiting, pulse: true);
+                cardStt.BorderColor = AppTheme.StateWaiting;
+                break;
+            case SttState.Listening:
+                badgeStt.SetStatus("Dinleniyor…", AppTheme.StateListening, pulse: true);
+                cardStt.BorderColor = AppTheme.StateListening;
+                break;
+            default:
+                badgeStt.SetStatus("Hazır", AppTheme.StateIdle, pulse: false);
+                cardStt.BorderColor = AppTheme.CardBorder;
+                levelMeter.Level = 0;
+                break;
+        }
+
+        bool hasText = rtbStt.TextLength > 0;
+        btnListen.Enabled = state == SttState.Idle;
+        btnStopListen.Enabled = state == SttState.Listening;
+        btnClearStt.Enabled = hasText;
+        btnSaveStt.Enabled = hasText;
+        UpdateFooter();
+    }
+
     // ---------------- Ortak ----------------
 
     // Alt bilgi çubuğunda aktif işlemler özetlenir
@@ -199,7 +329,13 @@ public partial class MainForm : Form
             TtsState.Paused => $"Okuma duraklatıldı ({_tts.CurrentVoice?.Name})",
             _ => "Okuma yok"
         };
-        lblFooter.Text = $"Aktif işlem:  {ttsText}";
+        string sttText = _stt?.State switch
+        {
+            SttState.Starting => "Dinleme başlatılıyor",
+            SttState.Listening => "Mikrofon dinleniyor",
+            _ => "Dinleme kapalı"
+        };
+        lblFooter.Text = $"Aktif işlem:  {ttsText}   |   {sttText}";
     }
 
     private void SaveText(string text, string defaultFileName)
@@ -244,6 +380,8 @@ public partial class MainForm : Form
         {
             _tts.Stop();
             _tts.Dispose();
+            _stt.Stop();
+            _stt.Dispose();
         }
         catch (Exception)
         {
