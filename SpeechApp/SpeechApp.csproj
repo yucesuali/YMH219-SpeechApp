@@ -13,4 +13,9 @@
     <AssemblyTitle>Speech App</AssemblyTitle>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Klasik SAPI sesleri ve konuşma tanıma (System.Speech.Synthesis / Recognition) -->
+    <PackageReference Include="System.Speech" Version="8.0.0" />
+  </ItemGroup>
+
 </Project>
