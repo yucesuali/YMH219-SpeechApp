@@ -1,9 +1,9 @@
-namespace SpeechApp.Models;
+﻿namespace SpeechApp.Models;
 
 /// <summary>Mikrofondan tanınan tek bir cümle.</summary>
-public sealed class RecognizedPhrase
+public sealed class TranscriptLine
 {
-    public RecognizedPhrase(string text, float confidence, DateTime time)
+    public TranscriptLine(string text, float confidence, DateTime time)
     {
         Text = text;
         Confidence = confidence;
