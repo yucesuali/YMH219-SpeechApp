@@ -73,6 +73,16 @@ public sealed class SpeechRecognitionService : IDisposable
         {
             // Tanıyıcı ve dikte dilbilgisinin yüklenmesi birkaç saniye sürebilir; arayüz donmasın
             _engine ??= await Task.Run(CreateEngine);
+        }
+        catch (Exception ex)
+        {
+            SetState(SttState.Idle);
+            throw new SpeechAppException("Konuşma servisine erişilemedi",
+                "Konuşma tanıyıcı veya dikte dilbilgisi yüklenemedi.\n\nAyrıntı: " + ex.Message, ex);
+        }
+
+        try
+        {
             _engine.SetInputToDefaultAudioDevice();
             _stopRequested = false;
             _engine.RecognizeAsync(RecognizeMode.Multiple);
