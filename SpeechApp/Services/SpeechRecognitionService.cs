@@ -13,9 +13,6 @@ public sealed class SpeechRecognitionService : IDisposable
     /// <summary>Tercih edilen tanıma dili.</summary>
     public const string PreferredCulture = "en-US";
 
-    // Bu güvenin altındaki sonuçlar gürültü kabul edilip yazılmaz
-    private const float MinConfidence = 0.3f;
-
     private readonly SynchronizationContext _uiContext;
     private readonly MicrophoneChecker _microphoneChecker;
     private SpeechRecognitionEngine? _engine;
@@ -150,8 +147,10 @@ public sealed class SpeechRecognitionService : IDisposable
 
     private void OnSpeechRecognized(object? sender, SpeechRecognizedEventArgs e)
     {
+        // Eğitimsiz dikte motorunda doğru cümleler bile düşük güvenle gelebildiği için
+        // güvene göre eleme yapılmaz; güven skoru satırın yanında gösterilir
         string text = e.Result.Text.Trim();
-        if (text.Length == 0 || e.Result.Confidence < MinConfidence)
+        if (text.Length == 0)
             return;
 
         var phrase = new TranscriptLine(text, e.Result.Confidence, DateTime.Now);

@@ -19,6 +19,6 @@ public sealed class TranscriptLine
     /// <summary>Tanınma zamanı.</summary>
     public DateTime Time { get; }
 
-    /// <summary>Metin alanına eklenen satır: "[saat] metin".</summary>
-    public string ToDisplayLine() => $"[{Time:HH:mm:ss}] {Text}";
+    /// <summary>Metin alanına eklenen satır: "[saat] metin  (güven %xx)".</summary>
+    public string ToDisplayLine() => $"[{Time:HH:mm:ss}] {Text}  (güven %{Confidence * 100:0})";
 }

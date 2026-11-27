@@ -252,7 +252,10 @@ public partial class MainForm : Form
         rtbStt.SelectionColor = AppTheme.TextMuted;
         rtbStt.AppendText($"[{line.Time:HH:mm:ss}] ");
         rtbStt.SelectionColor = AppTheme.Text;
-        rtbStt.AppendText(line.Text + "\n");
+        rtbStt.AppendText(line.Text);
+        // Güven skoru soluk renkte satır sonuna eklenir
+        rtbStt.SelectionColor = AppTheme.TextMuted;
+        rtbStt.AppendText($"  (güven %{line.Confidence * 100:0})\n");
         rtbStt.ScrollToCaret();
 
         _recognizedCount++;
