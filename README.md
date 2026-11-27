@@ -59,7 +59,8 @@ Visual Studio ile: `SpeechApp.sln` dosyasını açın ve **F5** ile çalıştır
 - Dinlemeye başlamadan önce **mikrofon kontrolü** yapılır: kayıt aygıtı var mı, Windows gizlilik ayarlarında
   *Mikrofon erişimi*, *Uygulamaların mikrofona erişmesi* ve *Masaüstü uygulamalarının mikrofona erişmesi* açık mı
   (ayarlar yalnızca okunur, değiştirilmez).
-- Tanınan her cümle `[saat] metin` biçiminde metin alanına eklenir; düşük güvenli (gürültü) sonuçlar yazılmaz.
+- Tanınan her cümle `[saat] metin  (güven %xx)` biçiminde metin alanına eklenir. Güven skoru düşük olsa da
+  sonuç yazılır; kullanıcı skora bakarak sonucun ne kadar güvenilir olduğunu görür.
 - Mikrofon **ses seviyesi çubuğu** ve "mikrofondan ses gelmiyor", "ortam çok gürültülü" gibi sinyal uyarıları.
 
 ### Aktif işlem göstergesi
@@ -156,7 +157,11 @@ dinler. `SpeechRecognized` olayında gelen her sonuç `TranscriptLine` nesnesine
 - OneCore sesinde metin önce tamamen sese dönüştürüldüğü için çok uzun metinlerde okuma kısa bir "Hazırlanıyor…"
   aşamasından sonra başlar.
 - Okuma sırasında ses ve hız değiştirilemez; yeni ayarlar bir sonraki okumada uygulanır.
-- Serbest dikte doğruluğu mikrofon kalitesine ve ortam gürültüsüne bağlıdır; düşük güvenli sonuçlar yazılmaz.
+- System.Speech'in serbest dikte motoru eğitim yapılmadan (Denetim Masası > Konuşma Tanıma > "Bilgisayarı sesinizi
+  daha iyi anlaması için eğitin") özellikle anadili İngilizce olmayan konuşmacılarda düşük doğrulukla ve düşük güven
+  skoruyla çalışır. Doğruluk; mikrofon kalitesine, giriş düzeyine (kırpılma) ve ortam gürültüsüne de bağlıdır.
+- Windows'un yeni tanıyıcısı (Windows.Media.SpeechRecognition) denendi; paketlenmemiş masaüstü uygulamasında
+  konuşmayı algıladığı halde sonuç döndürmediği için System.Speech kullanıldı.
 - Mikrofon izni Windows gizlilik ayarlarından okunur; kurum ilkeleri gibi farklı kısıtlamalar dinleme başlatılırken
   ayrıca hata mesajıyla bildirilir.
 - Uygulama yalnızca Windows'ta çalışır.
