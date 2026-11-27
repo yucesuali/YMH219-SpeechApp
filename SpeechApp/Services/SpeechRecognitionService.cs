@@ -18,6 +18,12 @@ public sealed class SpeechRecognitionService : IDisposable
     private SpeechRecognitionEngine? _engine;
     private bool _stopRequested;
 
+    // Bu dinlemede mikrofondan belirgin ses geldi mi (sessizlik uyarısını süzmek için)
+    private volatile bool _audioHeard;
+
+    // Bu düzeyin üzerindeki ses "mikrofon çalışıyor" kabul edilir
+    private const int AudioHeardLevel = 10;
+
     public SpeechRecognitionService(MicrophoneChecker microphoneChecker)
     {
         _uiContext = SynchronizationContext.Current ?? new SynchronizationContext();
@@ -82,6 +88,7 @@ public sealed class SpeechRecognitionService : IDisposable
         {
             _engine.SetInputToDefaultAudioDevice();
             _stopRequested = false;
+            _audioHeard = false;
             _engine.RecognizeAsync(RecognizeMode.Multiple);
             SetState(SttState.Listening);
         }
@@ -181,11 +188,17 @@ public sealed class SpeechRecognitionService : IDisposable
     private void OnAudioLevelUpdated(object? sender, AudioLevelUpdatedEventArgs e)
     {
         int level = e.AudioLevel;
+        if (level > AudioHeardLevel)
+            _audioHeard = true;
         _uiContext.Post(_ => AudioLevelChanged?.Invoke(this, level), null);
     }
 
     private void OnAudioSignalProblem(object? sender, AudioSignalProblemOccurredEventArgs e)
     {
+        // Cümle aralarındaki sessizlik de NoSignal üretir; ses daha önce geldiyse mikrofon çalışıyordur
+        if (e.AudioSignalProblem == AudioSignalProblem.NoSignal && _audioHeard)
+            return;
+
         string message = e.AudioSignalProblem switch
         {
             AudioSignalProblem.NoSignal => "Mikrofondan ses gelmiyor (sessize alınmış olabilir)",
